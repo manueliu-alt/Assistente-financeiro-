@@ -1,0 +1,1546 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>💰 Assistente Financeiro</title>
+
+<!-- PWA -->
+<meta name="application-name" content="Fin">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fin">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#111b21">
+<meta name="description" content="Seu assistente financeiro pessoal com IA">
+
+<!-- iOS splash / icon (inline SVG como data URI) -->
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='100' fill='%23111b21'/%3E%3Ccircle cx='256' cy='256' r='180' fill='%2300a884'/%3E%3Ctext x='256' y='330' font-size='200' text-anchor='middle' fill='white'%3E%F0%9F%92%B0%3C/text%3E%3C/svg%3E">
+
+<!-- Manifest inline via blob (criado por JS abaixo) -->
+<link rel="manifest" id="pwa-manifest">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --wa-bg:       #0a1628;
+    --wa-panel:    #111b21;
+    --wa-header:   #1f2c34;
+    --wa-input-bg: #1f2c34;
+    --wa-out:      #005c4b;
+    --wa-out-txt:  #e9edef;
+    --wa-in:       #1f2c34;
+    --wa-in-txt:   #e9edef;
+    --wa-accent:   #00a884;
+    --wa-time:     #8696a0;
+    --wa-border:   #2a3942;
+    --wa-online:   #00a884;
+  }
+
+  html, body {
+    height: 100%; font-family: 'Inter', -apple-system, sans-serif;
+    background: var(--wa-bg);
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  /* ── PHONE SHELL ── */
+  .phone {
+    width: 390px; height: 844px;
+    background: var(--wa-panel);
+    border-radius: 40px; overflow: hidden;
+    display: flex; flex-direction: column;
+    box-shadow: 0 0 0 2px #2a3942, 0 0 0 5px #111, 0 40px 80px rgba(0,0,0,.7);
+    position: relative;
+  }
+
+  /* ── STATUS BAR ── */
+  .status-bar {
+    background: var(--wa-header);
+    padding: 10px 24px 6px;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px; font-weight: 600; color: #e9edef; flex-shrink: 0;
+  }
+  .status-icons { display: flex; gap: 6px; align-items: center; }
+  .status-icons svg { width: 14px; height: 14px; fill: #e9edef; }
+
+  /* ── CHAT HEADER ── */
+  .chat-header {
+    background: var(--wa-header);
+    padding: 8px 16px 10px;
+    display: flex; align-items: center; gap: 12px;
+    flex-shrink: 0; border-bottom: 1px solid var(--wa-border);
+  }
+  .back-btn { color: var(--wa-accent); font-size: 20px; cursor: pointer; line-height: 1; }
+  .avatar {
+    width: 40px; height: 40px; border-radius: 50%;
+    background: linear-gradient(135deg, #00a884, #005c4b);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; flex-shrink: 0;
+  }
+  .contact-info { flex: 1; min-width: 0; }
+  .contact-name { font-size: 15px; font-weight: 600; color: #e9edef; }
+  .contact-status { font-size: 12px; color: var(--wa-online); display: flex; align-items: center; gap: 4px; }
+  .contact-status::before { content:''; width:6px; height:6px; border-radius:50%; background:var(--wa-online); display:inline-block; }
+  .header-actions { display:flex; gap:18px; color:var(--wa-time); font-size:18px; }
+
+  /* ── CHAT AREA ── */
+  .chat-area {
+    flex: 1; overflow-y: auto; padding: 8px 12px 12px;
+    background-color: var(--wa-bg);
+    background-image: radial-gradient(circle at 20% 50%, rgba(0,168,132,.04) 0%, transparent 50%),
+                      radial-gradient(circle at 80% 20%, rgba(0,92,75,.06) 0%, transparent 50%);
+    scroll-behavior: smooth; display: flex; flex-direction: column; gap: 2px;
+  }
+  .chat-area::-webkit-scrollbar { width: 3px; }
+  .chat-area::-webkit-scrollbar-thumb { background: var(--wa-border); border-radius: 2px; }
+
+  .date-sep { text-align:center; margin:10px 0 6px; }
+  .date-sep span {
+    background: rgba(31,44,52,.85); backdrop-filter:blur(4px);
+    color: #8696a0; font-size:11px; padding:4px 10px; border-radius:8px;
+  }
+
+  /* ── BUBBLES ── */
+  .bubble-wrap { display:flex; flex-direction:column; margin-bottom:1px; animation: slideIn .2s ease; }
+  .bubble-wrap.out { align-items:flex-end; }
+  .bubble-wrap.in  { align-items:flex-start; }
+
+  .bubble {
+    max-width: 82%; padding: 7px 10px 18px;
+    border-radius: 8px; position: relative;
+    word-break: break-word; line-height: 1.45; font-size: 14px;
+  }
+  .bubble-wrap.out .bubble { background:var(--wa-out); color:var(--wa-out-txt); border-bottom-right-radius:2px; }
+  .bubble-wrap.in  .bubble { background:var(--wa-in);  color:var(--wa-in-txt);  border-bottom-left-radius:2px; }
+  .bubble-wrap.out .bubble::after  { content:''; position:absolute; right:-6px; bottom:0; border:6px solid transparent; border-left-color:var(--wa-out); border-bottom-color:var(--wa-out); }
+  .bubble-wrap.in  .bubble::before { content:''; position:absolute; left:-6px;  bottom:0; border:6px solid transparent; border-right-color:var(--wa-in);  border-bottom-color:var(--wa-in); }
+
+  .bubble-time { position:absolute; bottom:4px; right:8px; font-size:10px; color:var(--wa-time); display:flex; align-items:center; gap:3px; }
+  .bubble-wrap.out .bubble-time { color:rgba(233,237,239,.6); }
+  .tick { font-size:12px; color:var(--wa-accent); }
+
+  /* ── FIN CARDS ── */
+  .fin-card { background:rgba(0,0,0,.25); border-radius:8px; padding:10px 12px; margin:6px 0 2px; border-left:3px solid var(--wa-accent); }
+  .fin-card-title { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--wa-accent); margin-bottom:8px; }
+  .fin-row { display:flex; justify-content:space-between; align-items:center; padding:5px 0; border-bottom:1px solid rgba(255,255,255,.06); font-size:13px; }
+  .fin-row:last-child { border-bottom:none; }
+  .fin-label { color:#8696a0; }
+  .fin-value { font-weight:600; color:#e9edef; }
+  .fin-value.green  { color:#00e676; }
+  .fin-value.red    { color:#ff5252; }
+  .fin-value.yellow { color:#ffd740; }
+  .fin-value.blue   { color:#40c4ff; }
+  .fin-value.orange { color:#ffab40; }
+
+  .progress-bar-wrap { margin:6px 0 2px; }
+  .progress-bar-label { display:flex; justify-content:space-between; font-size:11px; color:#8696a0; margin-bottom:4px; }
+  .progress-bar-bg { height:5px; background:rgba(255,255,255,.1); border-radius:3px; overflow:hidden; }
+  .progress-bar-fill { height:100%; border-radius:3px; transition:width .6s ease; }
+
+  .chip-list { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .chip {
+    background:rgba(0,168,132,.15); border:1px solid rgba(0,168,132,.3);
+    color:var(--wa-accent); font-size:12px; padding:4px 10px;
+    border-radius:14px; cursor:pointer; transition:background .15s; white-space:nowrap;
+  }
+  .chip:hover  { background:rgba(0,168,132,.3); }
+  .chip:active { transform:scale(.96); }
+
+  /* ── TYPING ── */
+  .typing-indicator { display:none; align-items:flex-start; margin-bottom:4px; animation:fadeIn .2s ease; padding:0 12px 4px; }
+  .typing-indicator.visible { display:flex; }
+  .typing-bubble { background:var(--wa-in); border-radius:8px 8px 8px 2px; padding:10px 14px; display:flex; align-items:center; gap:4px; }
+  .dot { width:6px; height:6px; border-radius:50%; background:#8696a0; animation:bounce 1.2s infinite ease-in-out; }
+  .dot:nth-child(2) { animation-delay:.2s; }
+  .dot:nth-child(3) { animation-delay:.4s; }
+
+  /* ── INPUT ── */
+  .input-area { background:var(--wa-panel); padding:8px 10px; display:flex; align-items:flex-end; gap:8px; flex-shrink:0; border-top:1px solid var(--wa-border); }
+  .input-wrap { flex:1; background:var(--wa-input-bg); border-radius:24px; display:flex; align-items:flex-end; padding:6px 14px; gap:8px; min-height:44px; }
+  .emoji-btn, .attach-btn { color:#8696a0; font-size:20px; cursor:pointer; padding-bottom:2px; }
+  #user-input {
+    flex:1; background:none; border:none; outline:none; resize:none;
+    color:#e9edef; font-family:inherit; font-size:15px; line-height:1.4;
+    max-height:120px; overflow-y:auto; align-self:center;
+  }
+  #user-input::placeholder { color:#8696a0; }
+  .send-btn {
+    width:46px; height:46px; border-radius:50%; background:var(--wa-accent);
+    border:none; color:white; font-size:20px; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; flex-shrink:0;
+    transition:background .15s, transform .1s;
+  }
+  .send-btn:hover  { background:#00c49a; }
+  .send-btn:active { transform:scale(.94); }
+  .send-btn:disabled { background:#2a3942; cursor:default; }
+
+  /* ── TOAST ── */
+  .toast {
+    position:absolute; top:80px; left:50%; transform:translateX(-50%);
+    background:rgba(0,168,132,.9); color:white; font-size:12px; padding:6px 14px;
+    border-radius:20px; white-space:nowrap; opacity:0; transition:opacity .3s;
+    pointer-events:none; z-index:10;
+  }
+  .toast.show { opacity:1; }
+
+  /* ── ALERT BUBBLE (bravo/engraçado) ── */
+  .alert-bubble {
+    background: linear-gradient(135deg, #7b1fa2, #e53935) !important;
+    border: 2px solid #ff6b35 !important;
+    animation: shake .4s ease, slideIn .2s ease !important;
+  }
+  .alert-bubble-warn {
+    background: linear-gradient(135deg, #e65100, #f57f17) !important;
+    border: 2px solid #ffd740 !important;
+    animation: shake .3s ease, slideIn .2s ease !important;
+  }
+
+  /* ── ONBOARDING OVERLAY ── */
+  .onboarding {
+    position: absolute; inset: 0; z-index: 100;
+    background: var(--wa-panel);
+    display: flex; flex-direction: column;
+    overflow-y: auto;
+    transition: opacity .4s, transform .4s;
+  }
+  .onboarding.hidden { opacity:0; transform:translateY(20px); pointer-events:none; }
+
+  .ob-header {
+    background: linear-gradient(160deg, #00a884 0%, #005c4b 100%);
+    padding: 36px 24px 28px;
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+    flex-shrink: 0;
+  }
+  .ob-avatar { font-size: 52px; filter: drop-shadow(0 4px 12px rgba(0,0,0,.4)); }
+  .ob-title { font-size: 20px; font-weight: 800; color: white; text-align: center; }
+  .ob-subtitle { font-size: 13px; color: rgba(255,255,255,.75); text-align: center; }
+
+  .ob-body { padding: 20px 20px 28px; flex: 1; display: flex; flex-direction: column; gap: 18px; }
+
+  .ob-section-title {
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .08em; color: var(--wa-accent); margin-bottom: 2px;
+  }
+
+  .ob-field { display: flex; flex-direction: column; gap: 6px; }
+  .ob-label { font-size: 13px; color: #8696a0; font-weight: 500; }
+  .ob-input {
+    background: var(--wa-input-bg); border: 1px solid var(--wa-border);
+    border-radius: 10px; padding: 11px 14px;
+    color: #e9edef; font-family: inherit; font-size: 15px; outline: none;
+    transition: border-color .2s;
+  }
+  .ob-input:focus { border-color: var(--wa-accent); }
+  .ob-input::placeholder { color: #8696a0; }
+
+  .ob-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  .ob-divider { height: 1px; background: var(--wa-border); margin: 2px 0; }
+
+  .ob-personality { display: flex; flex-direction: column; gap: 8px; }
+  .ob-personality-label { font-size: 13px; color: #8696a0; font-weight: 500; }
+  .ob-personas { display: flex; gap: 8px; flex-wrap: wrap; }
+  .persona-btn {
+    background: var(--wa-input-bg); border: 2px solid var(--wa-border);
+    border-radius: 10px; padding: 8px 12px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    transition: border-color .2s, background .2s; flex: 1; min-width: 70px;
+  }
+  .persona-btn:hover   { border-color: var(--wa-accent); background: rgba(0,168,132,.08); }
+  .persona-btn.selected { border-color: var(--wa-accent); background: rgba(0,168,132,.18); }
+  .persona-emoji { font-size: 22px; }
+  .persona-name  { font-size: 11px; color: #8696a0; text-align: center; font-weight: 600; }
+  .persona-btn.selected .persona-name { color: var(--wa-accent); }
+
+  .ob-start-btn {
+    background: var(--wa-accent); border: none; border-radius: 14px;
+    color: white; font-family: inherit; font-size: 16px; font-weight: 700;
+    padding: 15px; cursor: pointer; width: 100%;
+    transition: background .2s, transform .1s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    margin-top: 4px;
+  }
+  .ob-start-btn:hover  { background: #00c49a; }
+  .ob-start-btn:active { transform: scale(.98); }
+
+  .ob-error { color: #ff5252; font-size: 12px; display: none; }
+  .ob-error.show { display: block; }
+
+  /* ── SAVINGS METHOD CARDS ── */
+  .method-grid { display: flex; flex-direction: column; gap: 8px; }
+  .method-card {
+    background: var(--wa-input-bg); border: 2px solid var(--wa-border);
+    border-radius: 12px; padding: 11px 13px; cursor: pointer;
+    transition: border-color .2s, background .2s;
+    display: flex; align-items: flex-start; gap: 10px;
+  }
+  .method-card:hover   { border-color: var(--wa-accent); background: rgba(0,168,132,.06); }
+  .method-card.selected { border-color: var(--wa-accent); background: rgba(0,168,132,.14); }
+  .method-icon { font-size: 22px; flex-shrink: 0; margin-top: 1px; }
+  .method-info { flex: 1; min-width: 0; }
+  .method-name { font-size: 13px; font-weight: 700; color: #e9edef; }
+  .method-desc { font-size: 11px; color: #8696a0; margin-top: 2px; line-height: 1.4; }
+  .method-pills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+  .method-pill {
+    font-size: 10px; font-weight: 700; padding: 2px 7px;
+    border-radius: 8px; white-space: nowrap;
+  }
+  .pill-green  { background: rgba(0,230,118,.15); color: #00e676; }
+  .pill-blue   { background: rgba(64,196,255,.15); color: #40c4ff; }
+  .pill-orange { background: rgba(255,171,64,.15); color: #ffab40; }
+  .pill-purple { background: rgba(179,136,255,.15); color: #b388ff; }
+  .pill-red    { background: rgba(255,82,82,.15);  color: #ff5252; }
+
+  .method-autofill-note {
+    font-size: 11px; color: var(--wa-accent);
+    background: rgba(0,168,132,.1); border-radius: 8px;
+    padding: 6px 10px; text-align: center; display: none;
+  }
+  .method-autofill-note.show { display: block; }
+
+  /* ── PROFILE BADGE (no header) ── */
+  .profile-badge {
+    display: none; font-size: 11px; color: #8696a0;
+    padding: 2px 8px; background: rgba(0,168,132,.12);
+    border-radius: 10px; margin-top: 2px;
+  }
+
+  /* ── ANIMATIONS ── */
+  @keyframes bounce   { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-5px)} }
+  @keyframes fadeIn   { from{opacity:0;transform:translateY(4px)} to{opacity:1;transform:none} }
+  @keyframes slideIn  { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
+  @keyframes shake    { 0%,100%{transform:translateX(0)} 20%,60%{transform:translateX(-4px)} 40%,80%{transform:translateX(4px)} }
+  @keyframes pulse    { 0%,100%{box-shadow:0 0 0 0 rgba(229,57,53,.4)} 50%{box-shadow:0 0 0 8px rgba(229,57,53,0)} }
+
+  @media (max-width:420px) {
+    .phone { width:100%; height:100%; border-radius:0; box-shadow:none; }
+    html, body { align-items:flex-start; }
+  }
+
+  /* ── PWA STANDALONE (installed as app) ── */
+  @media (display-mode: standalone) {
+    html, body { height: 100%; overflow: hidden; }
+    .phone {
+      width: 100%; height: 100%;
+      border-radius: 0; box-shadow: none;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
+    }
+    .status-bar { padding-top: max(10px, env(safe-area-inset-top)); }
+    .input-area { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <!-- ══════════════ ONBOARDING ══════════════ -->
+  <div class="onboarding" id="onboarding">
+    <div class="ob-header">
+      <div class="ob-avatar">💰</div>
+      <div class="ob-title">Assistente Financeiro</div>
+      <div class="ob-subtitle">Configure seu perfil para começar</div>
+    </div>
+
+    <div class="ob-body">
+
+      <!-- Nome -->
+      <div class="ob-field">
+        <div class="ob-section-title">👤 Identificação</div>
+        <div class="ob-label">Seu nome</div>
+        <input class="ob-input" id="ob-nome" type="text" placeholder="Como devo te chamar?" maxlength="30">
+      </div>
+
+      <div class="ob-divider"></div>
+
+      <!-- API Key -->
+      <div class="ob-field">
+        <div class="ob-section-title">🔑 Chave de API</div>
+        <div class="ob-label">Google Gemini API Key (<a href="https://aistudio.google.com/app/apikey" target="_blank" style="color:var(--wa-accent)">obter aqui — grátis</a>)</div>
+        <input class="ob-input" id="ob-apikey" type="password" placeholder="AIza..." autocomplete="off">
+        <div style="font-size:11px;color:#8696a0;margin-top:4px">🔒 Salva só neste dispositivo. Gratuito com generoso limite diário.</div>
+      </div>
+
+      <div class="ob-divider"></div>
+
+      <!-- Receita -->
+      <div class="ob-field">
+        <div class="ob-section-title">💵 Receita Mensal</div>
+        <div class="ob-label">Salário / renda mensal líquida (R$)</div>
+        <input class="ob-input" id="ob-receita" type="number" placeholder="Ex: 5000" min="0">
+      </div>
+
+      <div class="ob-divider"></div>
+
+      <!-- Limites -->
+      <div class="ob-section-title">🎯 Metas e Limites</div>
+      <div class="ob-row">
+        <div class="ob-field">
+          <div class="ob-label">💸 Limite de gastos/mês (R$)</div>
+          <input class="ob-input" id="ob-limite" type="number" placeholder="Ex: 3000" min="0">
+        </div>
+        <div class="ob-field">
+          <div class="ob-label">📈 Meta de investimento/mês (R$)</div>
+          <input class="ob-input" id="ob-investimento" type="number" placeholder="Ex: 500" min="0">
+        </div>
+      </div>
+
+      <!-- Limites por categoria -->
+      <div class="ob-field">
+        <div class="ob-label">🎉 Limite p/ Lazer (R$)</div>
+        <input class="ob-input" id="ob-lazer" type="number" placeholder="Ex: 400" min="0">
+      </div>
+      <div class="ob-row">
+        <div class="ob-field">
+          <div class="ob-label">🍔 Alimentação (R$)</div>
+          <input class="ob-input" id="ob-alim" type="number" placeholder="Ex: 800" min="0">
+        </div>
+        <div class="ob-field">
+          <div class="ob-label">🛍️ Compras (R$)</div>
+          <input class="ob-input" id="ob-compras" type="number" placeholder="Ex: 300" min="0">
+        </div>
+      </div>
+
+      <div class="ob-divider"></div>
+
+      <!-- Método de economia -->
+      <div class="ob-field">
+        <div class="ob-section-title">📐 Método de Economia</div>
+        <div class="ob-personality-label" style="margin-bottom:8px">Escolha um método e os limites serão preenchidos automaticamente</div>
+        <div class="method-grid">
+
+          <div class="method-card selected" data-method="5030" onclick="selectMethod(this)">
+            <div class="method-icon">⚖️</div>
+            <div class="method-info">
+              <div class="method-name">50/30/20 — Regra de Ouro</div>
+              <div class="method-desc">O mais recomendado. Equilíbrio entre necessidades, desejos e futuro.</div>
+              <div class="method-pills">
+                <span class="method-pill pill-blue">50% Necessidades</span>
+                <span class="method-pill pill-orange">30% Desejos</span>
+                <span class="method-pill pill-green">20% Poupar/Investir</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="method-card" data-method="7020" onclick="selectMethod(this)">
+            <div class="method-icon">🎯</div>
+            <div class="method-info">
+              <div class="method-name">70/20/10 — Pagamento Primeiro</div>
+              <div class="method-desc">Pague a si mesmo primeiro. Indicado por Warren Buffett e George Clason.</div>
+              <div class="method-pills">
+                <span class="method-pill pill-blue">70% Gastos gerais</span>
+                <span class="method-pill pill-green">20% Investimentos</span>
+                <span class="method-pill pill-purple">10% Doações/Emergência</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="method-card" data-method="6020" onclick="selectMethod(this)">
+            <div class="method-icon">🧱</div>
+            <div class="method-info">
+              <div class="method-name">60/20/20 — Método Conservador</div>
+              <div class="method-desc">Para quem quer segurança máxima e está quitando dívidas.</div>
+              <div class="method-pills">
+                <span class="method-pill pill-blue">60% Necessidades</span>
+                <span class="method-pill pill-red">20% Dívidas/Emergência</span>
+                <span class="method-pill pill-green">20% Investimentos</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="method-card" data-method="kakeibo" onclick="selectMethod(this)">
+            <div class="method-icon">📒</div>
+            <div class="method-info">
+              <div class="method-name">Kakeibo — Método Japonês</div>
+              <div class="method-desc">Arte japonesa de poupar. Foca em reflexão e consciência nos gastos.</div>
+              <div class="method-pills">
+                <span class="method-pill pill-blue">55% Sobrevivência</span>
+                <span class="method-pill pill-orange">25% Cultura/Lazer</span>
+                <span class="method-pill pill-purple">10% Imprevistos</span>
+                <span class="method-pill pill-green">10% Poupança</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="method-card" data-method="fire" onclick="selectMethod(this)">
+            <div class="method-icon">🔥</div>
+            <div class="method-info">
+              <div class="method-name">FIRE — Independência Financeira</div>
+              <div class="method-desc">Para quem quer se aposentar cedo. Agressivo, exige disciplina total.</div>
+              <div class="method-pills">
+                <span class="method-pill pill-blue">50% Necessidades</span>
+                <span class="method-pill pill-green">40% Investimentos</span>
+                <span class="method-pill pill-orange">10% Lazer</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="method-card" data-method="custom" onclick="selectMethod(this)">
+            <div class="method-icon">✏️</div>
+            <div class="method-info">
+              <div class="method-name">Personalizado</div>
+              <div class="method-desc">Defina você mesmo os limites nos campos abaixo.</div>
+            </div>
+          </div>
+
+        </div>
+        <div class="method-autofill-note" id="autofill-note">✨ Limites preenchidos automaticamente! Você pode ajustá-los.</div>
+      </div>
+
+      <div class="ob-divider"></div>
+
+      <!-- Personalidade do assistente -->
+      <div class="ob-personality">
+        <div class="ob-section-title">🎭 Personalidade do Assistente</div>
+        <div class="ob-personality-label">Como você prefere ser cobrado quando gastar demais?</div>
+        <div class="ob-personas">
+          <div class="persona-btn selected" data-persona="bravo" onclick="selectPersona(this)">
+            <span class="persona-emoji">😤</span>
+            <span class="persona-name">Bravo</span>
+          </div>
+          <div class="persona-btn" data-persona="ironico" onclick="selectPersona(this)">
+            <span class="persona-emoji">😏</span>
+            <span class="persona-name">Irônico</span>
+          </div>
+          <div class="persona-btn" data-persona="choroso" onclick="selectPersona(this)">
+            <span class="persona-emoji">😢</span>
+            <span class="persona-name">Choroso</span>
+          </div>
+          <div class="persona-btn" data-persona="assustadiço" onclick="selectPersona(this)">
+            <span class="persona-emoji">😱</span>
+            <span class="persona-name">Dramático</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="ob-error" id="ob-error">⚠️ Preencha pelo menos seu nome e renda mensal!</div>
+
+      <button class="ob-start-btn" onclick="startApp()">
+        <span>Começar</span><span>🚀</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ══════════════ CHAT APP ══════════════ -->
+  <div class="status-bar">
+    <span id="clock">9:41</span>
+    <div class="status-icons">
+      <svg viewBox="0 0 24 24"><path d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3c-1.65-1.66-4.34-1.66-6 0zm-4-4l2 2c2.76-2.76 7.24-2.76 10 0l2-2C15.14 9.14 8.87 9.14 5 13z"/></svg>
+      <svg viewBox="0 0 24 24"><path d="M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4z"/></svg>
+    </div>
+  </div>
+
+  <div class="chat-header">
+    <div class="back-btn">‹</div>
+    <div class="avatar">💰</div>
+    <div class="contact-info">
+      <div class="contact-name">Assistente Financeiro</div>
+      <div class="contact-status" id="contact-status">online</div>
+      <div class="profile-badge" id="profile-badge"></div>
+    </div>
+    <div class="header-actions">
+      <span style="cursor:pointer" onclick="saveConversation()" title="Salvar conversa">💾</span>
+      <span style="cursor:pointer" onclick="resetApp()" title="Reconfigurar">⚙️</span>
+      <span>⋮</span>
+    </div>
+  </div>
+
+  <div class="chat-area" id="chat-area">
+    <div class="date-sep"><span id="today-label">Hoje</span></div>
+  </div>
+
+  <div class="typing-indicator" id="typing">
+    <div class="typing-bubble">
+      <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+    </div>
+  </div>
+
+  <div class="input-area">
+    <div class="input-wrap">
+      <span class="emoji-btn">😊</span>
+      <textarea id="user-input" rows="1" placeholder="Mensagem"></textarea>
+      <span class="attach-btn">📎</span>
+    </div>
+    <button class="send-btn" id="send-btn" onclick="sendMessage()">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+    </button>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+// ══════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════
+let ANTHROPIC_API_KEY = '';
+
+const profile = {
+  nome: '', receita: 0,
+  limiteTotal: 0, metaInvestimento: 0,
+  limiteLazer: 0, limiteAlimentacao: 0, limiteCompras: 0,
+  persona: 'bravo',
+  metodo: '5030',
+};
+
+// Savings method definitions
+const METHODS = {
+  '5030': {
+    nome: '50/30/20', emoji: '⚖️',
+    necessidades: .50, desejos: .30, investimento: .20,
+    splits: { limiteTotal:.80, metaInvestimento:.20, limiteLazer:.15, limiteAlimentacao:.20, limiteCompras:.10 },
+    descricao: 'Regra de Ouro: 50% necessidades, 30% desejos, 20% poupança/investimento.',
+  },
+  '7020': {
+    nome: '70/20/10', emoji: '🎯',
+    necessidades: .70, desejos: 0, investimento: .20,
+    splits: { limiteTotal:.70, metaInvestimento:.20, limiteLazer:.10, limiteAlimentacao:.25, limiteCompras:.08 },
+    descricao: 'Pague-se primeiro: 70% gastos, 20% investimentos, 10% doações/emergência.',
+  },
+  '6020': {
+    nome: '60/20/20', emoji: '🧱',
+    necessidades: .60, desejos: 0, investimento: .20,
+    splits: { limiteTotal:.60, metaInvestimento:.20, limiteLazer:.08, limiteAlimentacao:.22, limiteCompras:.07 },
+    descricao: 'Conservador: 60% necessidades, 20% dívidas/emergência, 20% investimentos.',
+  },
+  'kakeibo': {
+    nome: 'Kakeibo', emoji: '📒',
+    necessidades: .55, desejos: .25, investimento: .10,
+    splits: { limiteTotal:.90, metaInvestimento:.10, limiteLazer:.15, limiteAlimentacao:.22, limiteCompras:.08 },
+    descricao: 'Método japonês: consciência nos gastos, 55% sobrevivência, 25% cultura, 10% poupança.',
+  },
+  'fire': {
+    nome: 'FIRE', emoji: '🔥',
+    necessidades: .50, desejos: .10, investimento: .40,
+    splits: { limiteTotal:.60, metaInvestimento:.40, limiteLazer:.05, limiteAlimentacao:.18, limiteCompras:.05 },
+    descricao: 'Independência financeira: 50% necessidades, 10% lazer, 40% investimentos.',
+  },
+  'custom': {
+    nome: 'Personalizado', emoji: '✏️',
+    splits: null,
+    descricao: 'Limites definidos manualmente pelo usuário.',
+  },
+};
+
+let selectedMethod = '5030';
+
+const state = {
+  receita: 0,
+  gastos: {
+    moradia:      { label: "🏠 Moradia",      total: 0 },
+    alimentacao:  { label: "🍔 Alimentação",   total: 0 },
+    transporte:   { label: "🚗 Transporte",    total: 0 },
+    saude:        { label: "💊 Saúde",         total: 0 },
+    lazer:        { label: "🎉 Lazer",         total: 0 },
+    compras:      { label: "🛍️ Compras",       total: 0 },
+    educacao:     { label: "📚 Educação",      total: 0 },
+    investimento: { label: "📈 Investimentos", total: 0 },
+    outros:       { label: "📦 Outros",        total: 0 },
+  },
+  historico: [],
+};
+
+let conversationHistory = [];
+let selectedPersona = 'bravo';
+
+// ══════════════════════════════════════════
+//  ONBOARDING
+// ══════════════════════════════════════════
+function selectMethod(el) {
+  document.querySelectorAll('.method-card').forEach(b => b.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedMethod = el.dataset.method;
+  const receita = parseFloat(document.getElementById('ob-receita').value) || 0;
+  if (receita > 0 && METHODS[selectedMethod].splits) applyMethodSplits(receita);
+  const note = document.getElementById('autofill-note');
+  if (selectedMethod !== 'custom') note.classList.add('show');
+  else note.classList.remove('show');
+}
+
+function applyMethodSplits(receita) {
+  const s = METHODS[selectedMethod].splits;
+  if (!s) return;
+  document.getElementById('ob-limite').value       = Math.round(receita * s.limiteTotal);
+  document.getElementById('ob-investimento').value  = Math.round(receita * s.metaInvestimento);
+  document.getElementById('ob-lazer').value         = Math.round(receita * s.limiteLazer);
+  document.getElementById('ob-alim').value          = Math.round(receita * s.limiteAlimentacao);
+  document.getElementById('ob-compras').value       = Math.round(receita * s.limiteCompras);
+}
+
+// Auto-fill when receita changes
+document.addEventListener('DOMContentLoaded', () => {
+  // Try to restore previous session first
+  if (loadState()) return; // session restored — skip onboarding
+
+  document.getElementById('ob-receita').addEventListener('input', () => {
+    const receita = parseFloat(document.getElementById('ob-receita').value) || 0;
+    if (receita > 0 && selectedMethod !== 'custom') applyMethodSplits(receita);
+  });
+  // Pre-fill API key if saved
+  try {
+    const saved = localStorage.getItem('fin_apikey');
+    if (saved) document.getElementById('ob-apikey').value = saved;
+  } catch(e) {}
+});
+
+function selectPersona(el) {
+  document.querySelectorAll('.persona-btn').forEach(b => b.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedPersona = el.dataset.persona;
+}
+
+function startApp() {
+  const nome = document.getElementById('ob-nome').value.trim();
+  const receita = parseFloat(document.getElementById('ob-receita').value) || 0;
+  const apiKey = document.getElementById('ob-apikey').value.trim();
+  if (!nome || !receita) {
+    const err = document.getElementById('ob-error');
+    err.classList.add('show');
+    setTimeout(() => err.classList.remove('show'), 3000);
+    return;
+  }
+  if (!apiKey || apiKey.length < 10) {
+    const err = document.getElementById('ob-error');
+    err.textContent = '⚠️ Insira sua API Key do Google Gemini (começa com AIza...)';
+    err.classList.add('show');
+    setTimeout(() => { err.classList.remove('show'); err.textContent = '⚠️ Preencha pelo menos seu nome e renda mensal!'; }, 3000);
+    return;
+  }
+  ANTHROPIC_API_KEY = apiKey;
+  try { localStorage.setItem('fin_apikey', apiKey); } catch(e) {}
+  profile.nome             = nome;
+  profile.receita          = receita;
+  profile.metodo           = selectedMethod;
+  profile.limiteTotal      = parseFloat(document.getElementById('ob-limite').value)      || receita * 0.7;
+  profile.metaInvestimento = parseFloat(document.getElementById('ob-investimento').value) || receita * 0.1;
+  profile.limiteLazer      = parseFloat(document.getElementById('ob-lazer').value)       || receita * 0.1;
+  profile.limiteAlimentacao= parseFloat(document.getElementById('ob-alim').value)        || receita * 0.2;
+  profile.limiteCompras    = parseFloat(document.getElementById('ob-compras').value)     || receita * 0.08;
+  profile.persona          = selectedPersona;
+  state.receita            = receita;
+
+  // update header
+  document.getElementById('profile-badge').textContent =
+    `Limite: ${fmt(profile.limiteTotal)} | Meta inv.: ${fmt(profile.metaInvestimento)}`;
+  document.getElementById('profile-badge').style.display = 'block';
+
+  // persist
+  saveState();
+
+  // hide onboarding
+  const ob = document.getElementById('onboarding');
+  ob.classList.add('hidden');
+  setTimeout(() => ob.style.display = 'none', 400);
+
+  // welcome
+  setTimeout(() => welcomeMessage(), 500);
+}
+
+function resetApp() {
+  if (!confirm('Resetar configurações? Todos os dados serão apagados.')) return;
+  try { localStorage.removeItem('fin_state'); } catch(e) {}
+  location.reload();
+}
+
+// ══════════════════════════════════════════
+//  PERSISTÊNCIA (localStorage)
+// ══════════════════════════════════════════
+function saveState() {
+  try {
+    localStorage.setItem('fin_state', JSON.stringify({
+      profile,
+      state: { receita: state.receita, gastos: state.gastos, historico: state.historico },
+      conversationHistory,
+      apiKey: ANTHROPIC_API_KEY,
+      savedAt: Date.now(),
+    }));
+  } catch(e) { console.warn('Erro ao salvar estado:', e); }
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem('fin_state');
+    if (!raw) return false;
+    const saved = JSON.parse(raw);
+    if (!saved?.profile?.nome || !saved?.apiKey) return false;
+
+    // Restore globals
+    ANTHROPIC_API_KEY = saved.apiKey;
+    Object.assign(profile, saved.profile);
+    state.receita   = saved.state.receita;
+    state.historico = saved.state.historico || [];
+    // Restore gastos preserving labels
+    Object.keys(saved.state.gastos || {}).forEach(k => {
+      if (state.gastos[k]) state.gastos[k].total = saved.state.gastos[k].total || 0;
+    });
+    conversationHistory = saved.conversationHistory || [];
+
+    // Skip onboarding
+    const ob = document.getElementById('onboarding');
+    ob.style.display = 'none';
+
+    // Restore header badge
+    document.getElementById('profile-badge').textContent =
+      `Limite: ${fmt(profile.limiteTotal)} | Meta inv.: ${fmt(profile.metaInvestimento)}`;
+    document.getElementById('profile-badge').style.display = 'block';
+
+    // Rebuild chat bubbles from history (last 30 messages to avoid overflow)
+    const history = conversationHistory.slice(-30);
+    history.forEach(msg => {
+      const dir = msg.role === 'user' ? 'out' : 'in';
+      let display = (msg.content || '')
+        .replace(/<ACTION>[\s\S]*?<\/ACTION>/g, '')
+        .replace(/<CARD>[\s\S]*?<\/CARD>/g, '')
+        .replace(/<CHIPS>[\s\S]*?<\/CHIPS>/g, '')
+        .trim()
+        .replace(/\n\n+/g,'<br><br>').replace(/\n/g,'<br>')
+        .replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>');
+      if (display) addBubble(display, dir);
+    });
+
+    // Show resume toast
+    const mins = Math.round((Date.now() - saved.savedAt) / 60000);
+    const timeAgo = mins < 1 ? 'agora mesmo' : mins < 60 ? `${mins}min atrás` : `${Math.round(mins/60)}h atrás`;
+    showToast(`✅ Sessão restaurada (${timeAgo})`);
+    return true;
+  } catch(e) {
+    console.warn('Erro ao carregar estado:', e);
+    return false;
+  }
+}
+
+// ══════════════════════════════════════════
+//  HELPERS
+// ══════════════════════════════════════════
+function fmt(n) {
+  return new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(n||0);
+}
+function totalGasto() { return Object.values(state.gastos).reduce((s,c)=>s+c.total,0); }
+function saldo() { return state.receita - totalGasto(); }
+function pctLimite() { return profile.limiteTotal > 0 ? (totalGasto()/profile.limiteTotal)*100 : 0; }
+function now() { return new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}); }
+function updateClock() {
+  document.getElementById('clock').textContent =
+    new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+}
+setInterval(updateClock,10000); updateClock();
+
+// Alert thresholds per category
+function getCatLimit(cat) {
+  if (cat === 'lazer')       return profile.limiteLazer;
+  if (cat === 'alimentacao') return profile.limiteAlimentacao;
+  if (cat === 'compras')     return profile.limiteCompras;
+  return 0;
+}
+
+// Funny alert messages by persona
+const ALERTS = {
+  bravo: {
+    warn70:  ["Ô {nome}! Você já gastou 70% do limite! Vai com calma, não é Black Friday todo dia! 😤","Ei {nome}, 70%! Sua carteira tá chorando e você nem ouviu ainda. Para um pouco! 🔥"],
+    warn90:  ["SÉRIO MESMO, {nome}?! 90% DO LIMITE! Para de gastar AGORA! 🤬","Olha {nome}, eu tô tentando ser educado mas 90%?! TÁ DE BRINCADEIRA!? 😡"],
+    over100: ["CHEGA! {nome}, VOCÊ ESTOUROU O ORÇAMENTO! 💥 Cartão no congelador, agora! ❄️","PARABÉNS {nome}! 🏆 Você ganhou o prêmio de quem mais gastou além do limite. Orgulhoso? NÃO DEVERIA ESTAR! 🤦"],
+    catWarn: ["Eita {nome}! Você tá no limite em {cat}. Nem abre o app de delivery! 🚫","ALERTA {nome}! {cat} no limite. Fecha a carteira! 💸"],
+  },
+  ironico: {
+    warn70:  ["Uau {nome}, 70% do limite. Impressionante. Continua assim e em breve vai ter uma coleção de dívidas! 😏","70%! {nome}, você tá indo muito bem... em destruir o orçamento. Parabéns pela consistência! 🙄"],
+    warn90:  ["90% {nome}. Porque guardar dinheiro é pra fracos, né? 🤷","Quase 100% {nome}. Você sempre quis ser um personagem de drama financeiro. Sonho realizado! 😒"],
+    over100: ["Ultrapassou o limite {nome}. Mas quem liga pra limites mesmo? Você claramente não. 💅","Orçamento estourado! {nome}, você tem talento especial pra gastar o que não tem. Deveria virar consultor financeiro... do que NÃO fazer! 😂"],
+    catWarn: ["Hm, {nome}, {cat} no limite. Mas vai lá, gasta mais um pouquinho. O que pode acontecer? 🙈","Parabéns {nome}, {cat} estourado! Mais um item pra sua coleção de decisões financeiras duvidosas! 😏"],
+  },
+  choroso: {
+    warn70:  ["😢 {nome}... 70% do limite já... Eu só queria te ver prosperar... sniff...","Eu... eu acredito em você, {nome}. Mas 70% do limite já? Meu coraçãozinho tá partido 💔"],
+    warn90:  ["😭 {nome} por favor... 90%... estou implorando... para de gastar... eu te amo... mas sua conta não...","90% {nome}... Estou aqui chorando sozinho olhando pro seu extrato... como chegamos aqui? 😿"],
+    over100: ["💔💔💔 {nome}... você estourou... Eu fiz tudo errado? O que eu poderia ter feito diferente...😭😭","Orçamento estourado {nome}... Vou sentar aqui no canto e refletir sobre minha falha como assistente financeiro... 😢"],
+    catWarn: ["Sniff... {nome}, {cat} no limite... eu tentei te avisar... mas não me ouviram 😢","Meu coração partido: {nome} bateu o limite em {cat}. Eu esperava mais de você 💔"],
+  },
+  assustadiço: {
+    warn70:  ["😱 MINHA MÃE! {nome}!! 70% do limite! SOCORRO! LIGA PRO 190!","ALARME! ALARME! {nome}! 70%!! A CONTA TÁ SANGRANDO!! 🚨🚨🚨"],
+    warn90:  ["🚨🚨 {nome} PARA TUDO!! 90%!! EU JÁ CHAMEI A AMBULÂNCIA PRA SUA CONTA!! 😱","90%!! {nome}!! DESLIGUE A INTERNET! ESCONDE O CARTÃO! CHAMA OS BOMBEIROS!! 🔥💸🚒"],
+    over100: ["💥💥 KABOOM!! {nome} ESTOUROU O ORÇAMENTO!! FIM DO MUNDO FINANCEIRO!! CORRE!! 😱🌋","ISSO NÃO É UM TREINO! {nome} PASSOU DO LIMITE!! EVACUA A CONTA BANCÁRIA AGORA!! 🚨🚨💸"],
+    catWarn: ["🚨 {nome}! {cat} NO LIMITE! FECHA O APP DE COMPRAS! AGORA! NÃO PENSA! FAZ! 😱","PERIGO! PERIGO! {nome}! {cat} estourado! SALVE-SE QUEM PUDER! 💸🔥"],
+  },
+};
+
+function getAlert(type, nome, cat='') {
+  const p = profile.persona || 'bravo';
+  const msgs = ALERTS[p][type];
+  const msg = msgs[Math.floor(Math.random() * msgs.length)];
+  return msg.replace(/{nome}/g, nome).replace(/{cat}/g, cat);
+}
+
+// ══════════════════════════════════════════
+//  ALERT LOGIC  – called after each gasto
+// ══════════════════════════════════════════
+function checkAlerts(lastCat, lastVal) {
+  const pct = pctLimite();
+  const nome = profile.nome;
+
+  // overall limit alerts
+  if (pct >= 100) {
+    setTimeout(() => addAlertBubble(getAlert('over100', nome), 'red'), 400);
+    return;
+  }
+  if (pct >= 90) {
+    setTimeout(() => addAlertBubble(getAlert('warn90', nome), 'orange'), 400);
+    return;
+  }
+  if (pct >= 70) {
+    setTimeout(() => addAlertBubble(getAlert('warn70', nome), 'yellow'), 400);
+    return;
+  }
+
+  // per-category alerts
+  const catLimit = getCatLimit(lastCat);
+  if (catLimit > 0) {
+    const catTotal = state.gastos[lastCat]?.total || 0;
+    const catPct = (catTotal / catLimit) * 100;
+    if (catPct >= 100) {
+      const catLabel = state.gastos[lastCat]?.label || lastCat;
+      setTimeout(() => addAlertBubble(getAlert('catWarn', nome, catLabel), 'orange'), 400);
+    }
+  }
+}
+
+// ══════════════════════════════════════════
+//  CARD RENDERER
+// ══════════════════════════════════════════
+function renderCard(type, extra) {
+  if (type === 'saldo' || type === 'resumo') {
+    const total  = totalGasto();
+    const sal    = saldo();
+    const pct    = profile.limiteTotal > 0 ? (total/profile.limiteTotal)*100 : 0;
+    const pctRec = state.receita > 0 ? (total/state.receita)*100 : 0;
+    const color  = sal >= 0 ? 'green' : 'red';
+    const barColor = pct < 60 ? '#00e676' : pct < 85 ? '#ffd740' : '#ff5252';
+    const restLim  = Math.max(0, profile.limiteTotal - total);
+    const restInv  = Math.max(0, profile.metaInvestimento - (state.gastos.investimento?.total||0));
+
+    let rows = `
+      <div class="fin-row"><span class="fin-label">💵 Receita</span><span class="fin-value blue">${fmt(state.receita)}</span></div>
+      <div class="fin-row"><span class="fin-label">🎯 Limite de gastos</span><span class="fin-value yellow">${fmt(profile.limiteTotal)}</span></div>
+      <div class="fin-row"><span class="fin-label">💸 Total gasto</span><span class="fin-value red">${fmt(total)}</span></div>
+      <div class="fin-row"><span class="fin-label">💚 Saldo disponível</span><span class="fin-value ${color}">${fmt(sal)}</span></div>
+      <div class="fin-row"><span class="fin-label">🆓 Margem restante</span><span class="fin-value ${restLim > 0 ? 'green':'red'}">${fmt(restLim)}</span></div>
+      <div class="fin-row"><span class="fin-label">📈 Meta invest.</span><span class="fin-value ${restInv <= 0 ?'green':'orange'}">${fmt(profile.metaInvestimento)} ${restInv <= 0 ? '✅':''}</span></div>`;
+
+    if (type === 'resumo') {
+      Object.values(state.gastos).forEach(c => {
+        if (c.total > 0)
+          rows += `<div class="fin-row"><span class="fin-label">${c.label}</span><span class="fin-value">${fmt(c.total)}</span></div>`;
+      });
+    }
+
+    return `<div class="fin-card">
+      <div class="fin-card-title">${type==='resumo'?'📊 Resumo Completo':'💰 Saldo Atual'}</div>
+      ${rows}
+      <div class="progress-bar-wrap">
+        <div class="progress-bar-label"><span>Limite comprometido</span><span>${pct.toFixed(1)}%</span></div>
+        <div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${Math.min(pct,100)}%;background:${barColor}"></div></div>
+      </div>
+    </div>`;
+  }
+
+  if (type === 'categoria' && extra?.cat) {
+    const c = state.gastos[extra.cat];
+    if (!c) return '';
+    const lim  = getCatLimit(extra.cat);
+    const pct  = lim > 0 ? (c.total/lim)*100 : (state.receita > 0 ? (c.total/state.receita)*100 : 0);
+    const barColor = pct < 60 ? '#00e676' : pct < 90 ? '#ffd740' : '#ff5252';
+    const itens = state.historico.filter(h=>h.cat===extra.cat).slice(-5);
+    let rows = `<div class="fin-row"><span class="fin-label">Total gasto</span><span class="fin-value red">${fmt(c.total)}</span></div>`;
+    if (lim > 0) rows += `<div class="fin-row"><span class="fin-label">Limite definido</span><span class="fin-value yellow">${fmt(lim)}</span></div>`;
+    rows += `<div class="fin-row"><span class="fin-label">% do limite</span><span class="fin-value ${pct>=100?'red':pct>=70?'yellow':'green'}">${pct.toFixed(1)}%</span></div>`;
+    itens.forEach(i => {
+      rows += `<div class="fin-row"><span class="fin-label">${i.desc}</span><span class="fin-value">${fmt(i.valor)}</span></div>`;
+    });
+    return `<div class="fin-card">
+      <div class="fin-card-title">${c.label}</div>${rows}
+      <div class="progress-bar-wrap">
+        <div class="progress-bar-label"><span>Uso do limite</span><span>${pct.toFixed(1)}%</span></div>
+        <div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${Math.min(pct,100)}%;background:${barColor}"></div></div>
+      </div>
+    </div>`;
+  }
+
+  if (type === 'historico') {
+    const itens = [...state.historico].reverse().slice(0,8);
+    let rows = itens.length === 0
+      ? '<div class="fin-row"><span class="fin-label">Nenhum lançamento ainda</span></div>'
+      : itens.map(i=>`<div class="fin-row">
+          <span class="fin-label">${i.desc}</span>
+          <span class="fin-value ${i.tipo==='receita'?'green':'red'}">${i.tipo==='receita'?'+':'−'}${fmt(i.valor)}</span>
+        </div>`).join('');
+    return `<div class="fin-card"><div class="fin-card-title">📝 Últimos Lançamentos</div>${rows}</div>`;
+  }
+
+  if (type === 'metas') {
+    const totalG = totalGasto();
+    const pctLim = profile.limiteTotal > 0 ? (totalG/profile.limiteTotal)*100 : 0;
+    const invAtual = state.gastos.investimento?.total || 0;
+    const pctInv   = profile.metaInvestimento > 0 ? (invAtual/profile.metaInvestimento)*100 : 0;
+    const lazerAt  = state.gastos.lazer?.total || 0;
+    const pctLaz   = profile.limiteLazer > 0 ? (lazerAt/profile.limiteLazer)*100 : 0;
+    const bc1 = pctLim <60?'#00e676':pctLim<85?'#ffd740':'#ff5252';
+    const bc2 = pctInv>=100?'#00e676':pctInv>=50?'#ffd740':'#ff5252';
+    const bc3 = pctLaz<60?'#00e676':pctLaz<85?'#ffd740':'#ff5252';
+    return `<div class="fin-card">
+      <div class="fin-card-title">🎯 Painel de Metas</div>
+      <div class="fin-row"><span class="fin-label">💸 Limite gastos</span><span class="fin-value yellow">${fmt(profile.limiteTotal)}</span></div>
+      <div class="progress-bar-wrap"><div class="progress-bar-label"><span>Gasto</span><span>${pctLim.toFixed(0)}%</span></div><div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${Math.min(pctLim,100)}%;background:${bc1}"></div></div></div>
+      <div class="fin-row" style="margin-top:8px"><span class="fin-label">📈 Meta investimento</span><span class="fin-value blue">${fmt(profile.metaInvestimento)}</span></div>
+      <div class="progress-bar-wrap"><div class="progress-bar-label"><span>Investido</span><span>${pctInv.toFixed(0)}%</span></div><div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${Math.min(pctInv,100)}%;background:${bc2}"></div></div></div>
+      <div class="fin-row" style="margin-top:8px"><span class="fin-label">🎉 Limite lazer</span><span class="fin-value orange">${fmt(profile.limiteLazer)}</span></div>
+      <div class="progress-bar-wrap"><div class="progress-bar-label"><span>Usado</span><span>${pctLaz.toFixed(0)}%</span></div><div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${Math.min(pctLaz,100)}%;background:${bc3}"></div></div></div>
+    </div>`;
+  }
+  if (type === 'diagnostico') {
+    const m = METHODS[profile.metodo] || METHODS['5030'];
+    const rec = state.receita;
+    const total = totalGasto();
+    const inv = state.gastos.investimento?.total || 0;
+    const lazer = state.gastos.lazer?.total || 0;
+    const alim = state.gastos.alimentacao?.total || 0;
+    const nec = (state.gastos.moradia?.total||0) + alim + (state.gastos.transporte?.total||0) + (state.gastos.saude?.total||0) + (state.gastos.educacao?.total||0);
+    const des = lazer + (state.gastos.compras?.total||0) + (state.gastos.outros?.total||0);
+
+    const ideal_nec = rec * (m.necessidades||.50);
+    const ideal_inv = rec * (m.investimento||.20);
+    const ideal_lim = rec * (m.splits?.limiteTotal||.80);
+
+    function statusIcon(atual, ideal) {
+      const p = ideal > 0 ? atual/ideal : 0;
+      if (p <= 0.85) return { icon:'✅', cls:'green' };
+      if (p <= 1.0)  return { icon:'⚠️', cls:'yellow' };
+      return { icon:'🚨', cls:'red' };
+    }
+
+    const sNec = statusIcon(nec, ideal_nec);
+    const sInv = statusIcon(inv, ideal_inv * 1.5); // inv: more is better, invert
+    const sInvReal = inv >= ideal_inv ? { icon:'✅', cls:'green' } : inv >= ideal_inv*.5 ? { icon:'⚠️', cls:'yellow' } : { icon:'🚨', cls:'red' };
+    const sLim = statusIcon(total, ideal_lim);
+
+    const score = [sNec, sInvReal, sLim].filter(s=>s.icon==='✅').length;
+    const scoreLabel = score === 3 ? '🏆 Excelente!' : score === 2 ? '👍 Bom caminho' : score === 1 ? '⚡ Precisa melhorar' : '🆘 Atenção urgente';
+
+    return `<div class="fin-card" style="border-left-color:#b388ff">
+      <div class="fin-card-title" style="color:#b388ff">🩺 Diagnóstico — Método ${m.emoji} ${m.nome}</div>
+      <div class="fin-row"><span class="fin-label">📊 Score do mês</span><span class="fin-value purple">${scoreLabel}</span></div>
+      <div class="fin-row"><span class="fin-label">🏠 Necessidades (ideal ≤${fmt(ideal_nec)})</span><span class="fin-value ${sNec.cls}">${sNec.icon} ${fmt(nec)}</span></div>
+      <div class="fin-row"><span class="fin-label">🎉 Desejos</span><span class="fin-value">${fmt(des)}</span></div>
+      <div class="fin-row"><span class="fin-label">📈 Investimentos (ideal ≥${fmt(ideal_inv)})</span><span class="fin-value ${sInvReal.cls}">${sInvReal.icon} ${fmt(inv)}</span></div>
+      <div class="fin-row"><span class="fin-label">💸 Total gasto (limite ${fmt(ideal_lim)})</span><span class="fin-value ${sLim.cls}">${sLim.icon} ${fmt(total)}</span></div>
+      <div style="font-size:11px;color:#8696a0;margin-top:8px;line-height:1.5">${m.descricao}</div>
+    </div>`;
+  }
+  return '';
+}
+
+// ══════════════════════════════════════════
+//  BUBBLE HELPERS
+// ══════════════════════════════════════════
+function addBubble(html, dir, chips, alertClass='') {
+  const area = document.getElementById('chat-area');
+  const wrap = document.createElement('div');
+  wrap.className = `bubble-wrap ${dir}`;
+  const tick = dir==='out' ? '<span class="tick">✓✓</span>' : '';
+  const bubbleEl = document.createElement('div');
+  bubbleEl.className = 'bubble' + (alertClass ? ' '+alertClass : '');
+  bubbleEl.innerHTML = html + `<span class="bubble-time">${now()}${tick}</span>`;
+  wrap.appendChild(bubbleEl);
+  if (chips?.length) {
+    const chipDiv = document.createElement('div');
+    chipDiv.className = 'chip-list';
+    chipDiv.style.marginTop = '6px';
+    chips.forEach(c => {
+      const ch = document.createElement('div');
+      ch.className = 'chip'; ch.textContent = c;
+      ch.onclick = () => sendWith(c);
+      chipDiv.appendChild(ch);
+    });
+    wrap.appendChild(chipDiv);
+  }
+  area.appendChild(wrap);
+  area.scrollTop = area.scrollHeight;
+}
+
+function addAlertBubble(text, level) {
+  const cls = level === 'red' ? 'alert-bubble' : 'alert-bubble-warn';
+  addBubble(text.replace(/\n/g,'<br>'), 'in', null, cls);
+}
+
+function showTyping(show) {
+  document.getElementById('typing').classList.toggle('visible', show);
+  if (show) document.getElementById('chat-area').scrollTop = 9999;
+}
+
+function showToast(msg, color='rgba(0,168,132,.9)') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.background = color;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+// ══════════════════════════════════════════
+//  SYSTEM PROMPT
+// ══════════════════════════════════════════
+function buildSystemPrompt() {
+  return `Você é um assistente financeiro pessoal no WhatsApp, chamado "Fin".
+Você conversa com ${profile.nome}.
+
+PERFIL DO USUÁRIO:
+- Nome: ${profile.nome}
+- Receita mensal: ${fmt(state.receita)}
+- Método de economia escolhido: ${(METHODS[profile.metodo]||METHODS['5030']).emoji} ${(METHODS[profile.metodo]||METHODS['5030']).nome} — ${(METHODS[profile.metodo]||METHODS['5030']).descricao}
+- Limite total de gastos/mês: ${fmt(profile.limiteTotal)}
+- Meta de investimento/mês: ${fmt(profile.metaInvestimento)}
+- Limite lazer: ${fmt(profile.limiteLazer)}
+- Limite alimentação: ${fmt(profile.limiteAlimentacao)}
+- Limite compras: ${fmt(profile.limiteCompras)}
+- Personalidade configurada: ${profile.persona}
+
+SITUAÇÃO FINANCEIRA ATUAL:
+${JSON.stringify({
+  saldo: saldo(),
+  totalGasto: totalGasto(),
+  pctLimite: pctLimite().toFixed(1)+'%',
+  investidoMes: state.gastos.investimento?.total || 0,
+  categorias: Object.fromEntries(Object.entries(state.gastos).map(([k,v])=>[k,v.total])),
+  historico: state.historico.slice(-8),
+}, null, 2)}
+
+REGRAS:
+- Seja conciso e natural (WhatsApp). Máximo 3 parágrafos curtos.
+- Use emojis com moderação.
+- Use o nome "${profile.nome}" naturalmente na conversa.
+- Quando registrar gasto ou receita, use tag <ACTION>{"tipo":"gasto","categoria":"lazer","valor":150,"descricao":"Cinema"}</ACTION>
+  Categorias válidas: moradia, alimentacao, transporte, saude, lazer, compras, educacao, investimento, outros
+- Para mostrar cards visuais, use <CARD>{"tipo":"saldo"}</CARD> ou <CARD>{"tipo":"resumo"}</CARD> ou <CARD>{"tipo":"categoria","cat":"lazer"}</CARD> ou <CARD>{"tipo":"historico"}</CARD> ou <CARD>{"tipo":"metas"}</CARD>
+- Para chips clicáveis use <CHIPS>["opção1","opção2"]</CHIPS>
+- NÃO gere alertas de limite no texto — o sistema faz isso automaticamente. Apenas registre o gasto normalmente.
+- Se não souber o valor exato, pergunte antes de registrar.
+- Detecte categoria automaticamente pelo contexto.
+- Quando o usuário investir, registre como categoria "investimento".
+- Ao mostrar qualquer resumo, inclua comparação com os limites definidos.
+- Quando der conselhos financeiros, baseie-se no método escolhido pelo usuário (${(METHODS[profile.metodo]||METHODS['5030']).nome}). Explique como o gasto ou decisão se encaixa (ou não) nas proporções do método.
+- Para diagnóstico completo do mês, use <CARD>{"tipo":"diagnostico"}</CARD>`;
+}
+
+// ══════════════════════════════════════════
+//  PROCESS RESPONSE
+// ══════════════════════════════════════════
+function processResponse(text) {
+  let display = text;
+  let chips = null, cardHtml = '', lastCat = null, lastVal = 0;
+
+  const actionMatch = display.match(/<ACTION>([\s\S]*?)<\/ACTION>/);
+  if (actionMatch) {
+    try {
+      const action = JSON.parse(actionMatch[1]);
+      if (action.tipo === 'gasto' && action.valor > 0) {
+        const cat = action.categoria;
+        if (state.gastos[cat]) {
+          state.gastos[cat].total += action.valor;
+          state.historico.push({ desc: action.descricao||cat, cat, valor: action.valor, tipo:'gasto', data: new Date().toLocaleDateString('pt-BR') });
+          lastCat = cat; lastVal = action.valor;
+          showToast(`−${fmt(action.valor)} em ${state.gastos[cat].label}`, 'rgba(229,57,53,.9)');
+        }
+      } else if (action.tipo === 'receita' && action.valor > 0) {
+        state.receita += action.valor;
+        state.historico.push({ desc: action.descricao||'Receita', cat:'receita', valor: action.valor, tipo:'receita', data: new Date().toLocaleDateString('pt-BR') });
+        showToast(`+${fmt(action.valor)} registrado`);
+      }
+    } catch(e) {}
+    display = display.replace(/<ACTION>[\s\S]*?<\/ACTION>/g, '');
+  }
+
+  const cardMatch = display.match(/<CARD>([\s\S]*?)<\/CARD>/);
+  if (cardMatch) {
+    try { cardHtml = renderCard(JSON.parse(cardMatch[1]).tipo, JSON.parse(cardMatch[1])); } catch(e) {}
+    display = display.replace(/<CARD>[\s\S]*?<\/CARD>/g, '');
+  }
+
+  const chipsMatch = display.match(/<CHIPS>([\s\S]*?)<\/CHIPS>/);
+  if (chipsMatch) {
+    try { chips = JSON.parse(chipsMatch[1]); } catch(e) {}
+    display = display.replace(/<CHIPS>[\s\S]*?<\/CHIPS>/g, '');
+  }
+
+  display = display.trim()
+    .replace(/\n\n+/g,'<br><br>').replace(/\n/g,'<br>')
+    .replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>');
+
+  if (cardHtml) display = display + cardHtml;
+  addBubble(display, 'in', chips);
+
+  // fire alerts AFTER bubble renders
+  if (lastCat) checkAlerts(lastCat, lastVal);
+
+  // persist after every AI response
+  saveState();
+}
+
+// ══════════════════════════════════════════
+//  SEND / CLAUDE CALL
+// ══════════════════════════════════════════
+async function sendMessage() {
+  const input = document.getElementById('user-input');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = ''; input.style.height = 'auto';
+  addBubble(text.replace(/\n/g,'<br>'), 'out');
+  await callClaude(text);
+  saveState();
+}
+
+function sendWith(text) {
+  document.getElementById('user-input').value = text;
+  sendMessage();
+}
+
+async function callClaude(userText) {
+  showTyping(true);
+  document.getElementById('send-btn').disabled = true;
+  conversationHistory.push({ role:'user', content: userText });
+
+  try {
+    // Convert history to Gemini format (roles: user / model)
+    const systemPrompt = buildSystemPrompt();
+    const geminiContents = conversationHistory.map(msg => ({
+      role: msg.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: msg.content }],
+    }));
+
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${ANTHROPIC_API_KEY}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: systemPrompt }] },
+          contents: geminiContents,
+          generationConfig: { maxOutputTokens: 1000, temperature: 0.7 },
+        }),
+      }
+    );
+
+    if (!res.ok) {
+      const errData = await res.json().catch(()=>({}));
+      const msg = errData?.error?.message || `HTTP ${res.status}`;
+      throw new Error(msg);
+    }
+
+    const data = await res.json();
+    const reply = data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('') || 'Erro ao processar.';
+    conversationHistory.push({ role:'assistant', content: reply });
+    showTyping(false);
+    processResponse(reply);
+
+  } catch(err) {
+    showTyping(false);
+    conversationHistory.pop(); // remove user msg so retry works
+    const errMsg = err.message?.includes('API_KEY_INVALID') || err.message?.includes('400')
+      ? '🔑 API Key inválida. Reabra as configurações (⚙️) e insira sua chave do Google AI Studio.'
+      : err.message?.includes('429') || err.message?.includes('RESOURCE_EXHAUSTED')
+      ? '⏳ Limite gratuito atingido. Aguarde alguns minutos e tente novamente.'
+      : err.message?.includes('SAFETY')
+      ? '⚠️ Mensagem bloqueada pelo filtro de segurança do Gemini. Tente reformular.'
+      : `⚠️ Erro: ${err.message || 'Falha na conexão. Verifique sua internet.'}`;
+    addBubble(errMsg, 'in');
+  }
+
+  document.getElementById('send-btn').disabled = false;
+}
+
+// ══════════════════════════════════════════
+//  WELCOME MESSAGE
+// ══════════════════════════════════════════
+function welcomeMessage() {
+  const personaLine = {
+    bravo:       "Pode contar comigo pra te manter na linha 😤",
+    ironico:     "Vou te ajudar a não tomar decisões financeiras *inspiradas* 😏",
+    choroso:     "Vou cuidar de você com todo meu coraçãozinho 🥺",
+    assustadiço: "VAMOS FAZER ISSO! TA NA HORA DE CONTROLAR ESSA GRANA! 🚨",
+  }[profile.persona] || '';
+
+  const chips = ['Ver saldo 💰','Resumo completo 📊','Metas 🎯','Diagnóstico 🩺','Histórico 📝','Adicionar gasto 💸'];
+  const m = METHODS[profile.metodo] || METHODS['5030'];
+  const methodPills = m.splits ? Object.entries({
+    'Necessidades': m.necessidades, 'Desejos': m.desejos, 'Investimento': m.investimento
+  }).filter(([,v])=>v>0).map(([k,v])=>`<span style="background:rgba(0,168,132,.18);color:#00e676;font-size:10px;font-weight:700;padding:2px 8px;border-radius:8px;margin:2px">${Math.round(v*100)}% ${k}</span>`).join('') : '';
+  const methodBadge = `<div style="background:rgba(0,0,0,.25);border-radius:8px;padding:8px 10px;margin:8px 0 2px;border-left:3px solid #b388ff;font-size:12px">
+    <span style="color:#b388ff;font-weight:700;text-transform:uppercase;font-size:10px;letter-spacing:.06em">📐 Método ativo: ${m.emoji} ${m.nome}</span><br>
+    <span style="color:#8696a0;font-size:11px;line-height:1.5">${m.descricao}</span><br>
+    <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px">${methodPills}</div>
+  </div>`;
+
+  addBubble(
+    `Olá, <strong>${profile.nome}</strong>! 👋 Tudo configurado!<br><br>` +
+    `Sua receita é de <strong>${fmt(profile.receita)}</strong>, limite de gastos <strong>${fmt(profile.limiteTotal)}</strong> e meta de investimento <strong>${fmt(profile.metaInvestimento)}/mês</strong>.` +
+    methodBadge +
+    `<br>${personaLine} O que vai ser hoje?`,
+    'in', chips
+  );
+}
+
+// ══════════════════════════════════════════
+//  SAVE CONVERSATION
+// ══════════════════════════════════════════
+function saveConversation() {
+  if (conversationHistory.length === 0) {
+    showToast('Nenhuma conversa para salvar ainda.', 'rgba(134,150,160,.9)');
+    return;
+  }
+
+  const date = new Date().toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit', year:'numeric' });
+  const time = new Date().toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' });
+  const m = METHODS[profile.metodo] || METHODS['5030'];
+
+  // Build HTML export
+  const rows = conversationHistory.map(msg => {
+    const isUser = msg.role === 'user';
+    const clean = (msg.content || '')
+      .replace(/<ACTION>[\s\S]*?<\/ACTION>/g,'')
+      .replace(/<CARD>[\s\S]*?<\/CARD>/g,'')
+      .replace(/<CHIPS>[\s\S]*?<\/CHIPS>/g,'')
+      .trim();
+    if (!clean) return '';
+    return `<div style="display:flex;justify-content:${isUser?'flex-end':'flex-start'};margin:6px 0">
+      <div style="max-width:75%;background:${isUser?'#005c4b':'#1f2c34'};color:#e9edef;padding:9px 13px;border-radius:${isUser?'12px 12px 2px 12px':'12px 12px 12px 2px'};font-size:14px;line-height:1.5;white-space:pre-wrap">${clean.replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')}</div>
+    </div>`;
+  }).join('');
+
+  const summary = `
+    <div style="background:#0a1628;color:#e9edef;padding:14px 16px;border-radius:10px;margin-bottom:16px;font-size:13px;border-left:3px solid #00a884">
+      <div style="font-weight:700;color:#00a884;margin-bottom:8px;font-size:11px;text-transform:uppercase;letter-spacing:.06em">📊 Resumo Financeiro</div>
+      <div>👤 <b>${profile.nome}</b> &nbsp;|&nbsp; 📐 Método: ${m.emoji} ${m.nome}</div>
+      <div style="margin-top:6px">💰 Receita: <b>R$ ${state.receita.toLocaleString('pt-BR')}</b> &nbsp;|&nbsp; 💸 Gasto: <b>R$ ${totalGasto().toLocaleString('pt-BR')}</b> &nbsp;|&nbsp; 💚 Saldo: <b>R$ ${saldo().toLocaleString('pt-BR')}</b></div>
+      <div style="margin-top:6px">📈 Investido: <b>R$ ${(state.gastos.investimento?.total||0).toLocaleString('pt-BR')}</b> &nbsp;/&nbsp; meta R$ ${profile.metaInvestimento.toLocaleString('pt-BR')}</div>
+    </div>`;
+
+  const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8">
+  <title>Conversa Financeira — ${date}</title>
+  <style>body{margin:0;font-family:-apple-system,sans-serif;background:#111b21;padding:20px}
+  .header{text-align:center;color:#8696a0;font-size:13px;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid #2a3942}
+  .header h2{color:#e9edef;font-size:18px;margin:0 0 4px}</style></head>
+  <body>
+  <div class="header"><h2>💰 Assistente Financeiro</h2><div>Exportado em ${date} às ${time}</div></div>
+  ${summary}
+  <div>${rows}</div>
+  </body></html>`;
+
+  // Also build plain text for txt download
+  const txt = [`=== CONVERSA FINANCEIRA — ${date} ${time} ===`,
+    `Usuário: ${profile.nome} | Método: ${m.nome}`,
+    `Receita: R$ ${state.receita} | Gasto: R$ ${totalGasto()} | Saldo: R$ ${saldo()}`,
+    '', '--- CONVERSA ---', '',
+    ...conversationHistory.map(msg => {
+      const clean = (msg.content||'').replace(/<[^>]+>/g,'').replace(/<ACTION>[\s\S]*?<\/ACTION>/g,'').trim();
+      return `[${msg.role === 'user' ? profile.nome.toUpperCase() : 'FIN'}]\n${clean}\n`;
+    })
+  ].join('\n');
+
+  // Show modal to pick format
+  const modal = document.createElement('div');
+  modal.style.cssText = 'position:absolute;inset:0;background:rgba(0,0,0,.7);z-index:200;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px)';
+  modal.innerHTML = `
+    <div style="background:#1f2c34;border-radius:16px;padding:24px 20px;width:280px;text-align:center;border:1px solid #2a3942">
+      <div style="font-size:28px;margin-bottom:8px">💾</div>
+      <div style="font-size:16px;font-weight:700;color:#e9edef;margin-bottom:4px">Salvar Conversa</div>
+      <div style="font-size:12px;color:#8696a0;margin-bottom:20px">${conversationHistory.length} mensagens · ${date}</div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <button id="save-html" style="background:#00a884;border:none;color:white;padding:12px;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit">📄 Salvar como HTML</button>
+        <button id="save-txt" style="background:#1f2c34;border:1px solid #2a3942;color:#e9edef;padding:12px;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit">📝 Salvar como TXT</button>
+        <button id="save-cancel" style="background:none;border:none;color:#8696a0;padding:8px;font-size:13px;cursor:pointer;font-family:inherit">Cancelar</button>
+      </div>
+    </div>`;
+  document.querySelector('.phone').appendChild(modal);
+
+  const dl = (content, name, type) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([content], {type}));
+    a.download = name; a.click();
+    showToast('✅ Conversa salva!');
+    modal.remove();
+  };
+  modal.querySelector('#save-html').onclick = () => dl(html, `conversa-financeira-${date.replace(/\//g,'-')}.html`, 'text/html');
+  modal.querySelector('#save-txt').onclick  = () => dl(txt,  `conversa-financeira-${date.replace(/\//g,'-')}.txt`,  'text/plain');
+  modal.querySelector('#save-cancel').onclick = () => modal.remove();
+}
+
+// ══════════════════════════════════════════
+//  INPUT EVENTS
+// ══════════════════════════════════════════
+document.getElementById('user-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+});
+document.getElementById('user-input').addEventListener('input', function() {
+  this.style.height = 'auto';
+  this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+});
+
+// date label
+document.getElementById('today-label').textContent =
+  new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
+
+// ══════════════════════════════════════════
+//  PWA — MANIFEST + SERVICE WORKER
+// ══════════════════════════════════════════
+
+// 1) Inject Web App Manifest dynamically
+(function injectManifest() {
+  const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="100" fill="#111b21"/><circle cx="256" cy="256" r="200" fill="#00a884"/><text x="256" y="340" font-size="220" text-anchor="middle" fill="white">💰</text></svg>`;
+  const iconUrl = 'data:image/svg+xml,' + encodeURIComponent(iconSvg);
+
+  const manifest = {
+    name: 'Assistente Financeiro',
+    short_name: 'Fin 💰',
+    description: 'Seu assistente financeiro pessoal com IA',
+    start_url: './',
+    display: 'standalone',
+    orientation: 'portrait',
+    background_color: '#111b21',
+    theme_color: '#00a884',
+    icons: [
+      { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+      { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' },
+    ],
+  };
+
+  const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+  document.getElementById('pwa-manifest').href = URL.createObjectURL(blob);
+})();
+
+// 2) Register Service Worker (inline via blob)
+if ('serviceWorker' in navigator) {
+  const swCode = `
+const CACHE = 'fin-v1';
+const OFFLINE_URLS = [self.location.href];
+
+self.addEventListener('install', e => {
+  e.waitUntil(
+    caches.open(CACHE).then(cache =>
+      fetch(self.location.href)
+        .then(res => cache.put(self.location.href, res))
+        .catch(() => {})
+    )
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', e => {
+  e.waitUntil(
+    caches.keys().then(keys =>
+      Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
+    )
+  );
+  self.clients.claim();
+});
+
+self.addEventListener('fetch', e => {
+  // Only intercept same-origin or file requests; pass through API calls
+  const url = new URL(e.request.url);
+  if (url.hostname.includes('googleapis') || url.hostname.includes('anthropic')) return;
+
+  e.respondWith(
+    fetch(e.request)
+      .then(res => {
+        if (res.ok && e.request.method === 'GET') {
+          const clone = res.clone();
+          caches.open(CACHE).then(cache => cache.put(e.request, clone));
+        }
+        return res;
+      })
+      .catch(() => caches.match(e.request).then(cached => cached || new Response('Offline', { status: 503 })))
+  );
+});
+  `;
+
+  const swBlob = new Blob([swCode], { type: 'application/javascript' });
+  const swUrl  = URL.createObjectURL(swBlob);
+
+  navigator.serviceWorker.register(swUrl, { scope: './' })
+    .then(reg => {
+      console.log('[PWA] Service Worker registrado:', reg.scope);
+
+      // Show install banner if not yet installed
+      window.addEventListener('beforeinstallprompt', e => {
+        e.preventDefault();
+        window._installPrompt = e;
+        showInstallBanner();
+      });
+
+      // iOS: show manual install tip if in Safari and not standalone
+      const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+      if (isIos && !isStandalone) {
+        setTimeout(() => showIosBanner(), 2000);
+      }
+    })
+    .catch(err => console.warn('[PWA] SW falhou:', err));
+}
+
+// 3) Install banners
+function showInstallBanner() {
+  if (document.getElementById('install-banner')) return;
+  const banner = document.createElement('div');
+  banner.id = 'install-banner';
+  banner.style.cssText = `
+    position:absolute; bottom:80px; left:12px; right:12px; z-index:300;
+    background:linear-gradient(135deg,#00a884,#005c4b); border-radius:14px;
+    padding:14px 16px; display:flex; align-items:center; gap:12px;
+    box-shadow:0 8px 24px rgba(0,0,0,.5); animation:slideIn .3s ease;
+  `;
+  banner.innerHTML = `
+    <div style="font-size:28px">📲</div>
+    <div style="flex:1">
+      <div style="font-weight:700;color:white;font-size:14px">Instalar no celular</div>
+      <div style="font-size:12px;color:rgba(255,255,255,.8);margin-top:2px">Acesse como app, sem precisar do navegador</div>
+    </div>
+    <button id="install-btn" style="background:white;color:#005c4b;border:none;border-radius:10px;padding:8px 14px;font-weight:700;font-size:13px;cursor:pointer;font-family:inherit">Instalar</button>
+    <button id="install-close" style="background:none;border:none;color:rgba(255,255,255,.7);font-size:20px;cursor:pointer;padding:0 4px">×</button>
+  `;
+  document.querySelector('.phone').appendChild(banner);
+
+  document.getElementById('install-btn').onclick = async () => {
+    if (window._installPrompt) {
+      window._installPrompt.prompt();
+      const { outcome } = await window._installPrompt.userChoice;
+      if (outcome === 'accepted') showToast('✅ App instalado!');
+    }
+    banner.remove();
+  };
+  document.getElementById('install-close').onclick = () => banner.remove();
+}
+
+function showIosBanner() {
+  if (document.getElementById('install-banner')) return;
+  const banner = document.createElement('div');
+  banner.id = 'install-banner';
+  banner.style.cssText = `
+    position:absolute; bottom:80px; left:12px; right:12px; z-index:300;
+    background:linear-gradient(135deg,#1f2c34,#0a1628); border:1px solid #00a884;
+    border-radius:14px; padding:14px 16px;
+    box-shadow:0 8px 24px rgba(0,0,0,.5); animation:slideIn .3s ease;
+  `;
+  banner.innerHTML = `
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+      <div style="font-size:24px">📲</div>
+      <div style="font-weight:700;color:#e9edef;font-size:14px">Instalar no iPhone/iPad</div>
+      <button id="install-close" style="background:none;border:none;color:#8696a0;font-size:20px;cursor:pointer;margin-left:auto;padding:0">×</button>
+    </div>
+    <div style="font-size:12px;color:#8696a0;line-height:1.7">
+      1. Toque em <strong style="color:#e9edef">Compartilhar</strong> <span style="font-size:14px">⬆️</span> no Safari<br>
+      2. Role e toque em <strong style="color:#e9edef">"Adicionar à Tela de Início"</strong> <span style="font-size:14px">➕</span><br>
+      3. Toque em <strong style="color:#e9edef">Adicionar</strong> — pronto!
+    </div>
+  `;
+  document.querySelector('.phone').appendChild(banner);
+  document.getElementById('install-close').onclick = () => banner.remove();
+  setTimeout(() => banner?.remove(), 12000);
+}
+</script>
+</body>
+</html>
